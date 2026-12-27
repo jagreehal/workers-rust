@@ -18,8 +18,8 @@
     "deploy:vercel": "npm run build:vercel && vercel deploy --prebuilt"
   },
   "devDependencies": {
-    "@neon/config": "^1.7.2",
-    "neon": "^9.25.0",
-    "wrangler": "^4.101.0"
+    "@neon/config": "1.20.0",
+    "neon": "9.25.0",
+    "wrangler": "4.177.0"
   }
 }

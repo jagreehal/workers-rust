@@ -9,11 +9,11 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-axum = { version = "0.8", default-features = false, features = ["query"] }
-futures-util = { version = "0.3", default-features = false }
-serde = { version = "1", features = ["derive"] }
-tower-service = "0.3"
-worker = { version = "0.10", features = ["http", "axum"] }
+axum = { version = "=0.8.9", default-features = false, features = ["query"] }
+futures-util = { version = "=0.3.34", default-features = false }
+serde = { version = "=1.0.230", features = ["derive"] }
+tower-service = "=0.3.3"
+worker = { version = "=0.10.0", features = ["http", "axum"] }
 
 [profile.release]
 opt-level = "s"

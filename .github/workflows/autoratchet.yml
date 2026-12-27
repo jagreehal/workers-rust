@@ -1,0 +1,20 @@
+name: AutoRatchet
+
+# No function may get more complex, or gain lint findings, compared with the base branch.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  ratchet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jagreehal/autoratchet@v0.8.0
+        with:
+          # One person maintains this repo, so nobody else could approve an exception in a review.
+          override-approval: label

@@ -107,8 +107,9 @@ fn portable(build: &Path, dist: &Path) -> Result {
 fn snippets(from: &Path, to: &Path, up: &str) -> Result {
     fs::create_dir_all(to)?;
     for entry in fs::read_dir(from)? {
-        let from = entry?.path();
-        let to = to.join(from.file_name().unwrap());
+        let entry = entry?;
+        let from = entry.path();
+        let to = to.join(entry.file_name());
         if from.is_dir() {
             snippets(&from, &to, &format!("{up}../"))?;
         } else if from.extension().is_some_and(|e| e == "js") {
