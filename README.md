@@ -197,7 +197,7 @@ BASE_URL=http://localhost:8787 node --test        # tests a server that is alrea
 
 Add the secret first: the variable switches deploys on.
 
-To release the command, set `version` in `Cargo.toml`, merge it, and push a matching tag such as `v0.2.1`. [The release workflow](.github/workflows/release.yml) publishes it to crates.io with the `CARGO_REGISTRY_TOKEN` secret.
+To release the command, set `version` in `Cargo.toml`, merge it, and push a matching tag such as `v0.2.1`. [The release workflow](.github/workflows/release.yml) publishes it to crates.io with the `CARGO_REGISTRY_TOKEN` secret of the `main` environment.
 
 ## How it works
 
