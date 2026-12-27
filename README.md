@@ -22,7 +22,7 @@ flowchart LR
 
 ## Who it is for
 
-- **Open-source maintainers** who publish an API or developer tool, and want people to host it wherever they already are.
+- **Open-source maintainers** who publish an API, an [MCP server](#mcp-server) or a developer tool, and want people to host it wherever they already are.
 - **SaaS teams** who offer both a hosted and a self-hosted version of a product.
 - **Rust developers** who deploy to JavaScript platforms, and don't want to write an adapter for each one.
 - **Web developers** who want to run some of their backend logic inside the page.
@@ -226,6 +226,26 @@ $ curl --json '{}' http://localhost:8787/greet
 ```
 
 The document is at `/openapi.json`.
+
+### MCP server
+
+[`example-mcp/`](example-mcp) is a [Model Context Protocol](https://modelcontextprotocol.io) server that people can host wherever they like, so an AI assistant can use your tools. One of its two tools streams its progress. Try it live from any MCP client that supports Streamable HTTP, such as Claude Code:
+
+```console
+claude mcp add --transport http workers-rust-demo https://workers-rust-mcp.jag-reehal.workers.dev/mcp
+```
+
+Then ask it to count down from 5. To run your own:
+
+```console
+cd example-mcp
+npm install
+npm run dev:node   # http://localhost:8000/mcp, and also dev:cloudflare, dev:bun and dev:deno
+```
+
+Put your tools in [`src/tools.rs`](example-mcp/src/tools.rs). It speaks the 2026-07-28 version of MCP, and the versions from 2025 that open with `initialize`. CI calls it with the official MCP client and conformance tests on every runtime.
+
+It answers anyone who can reach it, so add authorization before you give it tools that need protecting. It implements the protocol in [`src/protocol.rs`](example-mcp/src/protocol.rs) because the official Rust SDK, [`rmcp`](https://crates.io/crates/rmcp) 3.17, relies on Tokio's runtime and clock, which do not work in this kind of Wasm.
 
 ### Count visits with KV (Cloudflare only)
 
