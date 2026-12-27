@@ -1,11 +1,10 @@
 {
-  "name": "workers-rust",
-  "version": "0.1.0",
+  "name": "example",
   "private": true,
   "type": "module",
   "scripts": {
     "build:cloudflare": "worker-build --release",
-    "build": "npm run build:cloudflare && node portable.mjs",
+    "build": "workers-rust build --release && cp index.html dist/",
     "test": "npm run build && node --test",
     "dev:cloudflare": "wrangler dev",
     "dev:deno": "npm run build && deno run --allow-net --allow-read --allow-env dist/deno.mjs",

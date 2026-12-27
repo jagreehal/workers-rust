@@ -1,0 +1,19 @@
+[package]
+name = "example"
+version = "0.0.0"
+edition = "2024"
+description = "Run one axum app on Cloudflare Workers, Deno, Neon Functions and in the browser"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["query"] }
+serde = { version = "1", features = ["derive"] }
+tower-service = "0.3"
+worker = { version = "0.10", features = ["http", "axum"] }
+
+[profile.release]
+lto = true
+opt-level = "s"
