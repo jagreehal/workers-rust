@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "workers-rust build --release && cp ../example/index.html dist/",
-    "test": "npm run build && node --test runtimes.test.mjs && playwright test"
+    "test": "npm run build && node --test runtimes.test.mjs && playwright test",
+    "test:lambda": "npm run build && bash lambda-live.sh"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

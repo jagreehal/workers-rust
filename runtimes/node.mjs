@@ -1,4 +1,4 @@
-// A plain Node.js HTTP server.
+// A plain Node.js HTTP server. AWS Lambda Web Functions run it too.
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -30,8 +30,9 @@ async function serve(request, reply) {
   else reply.end();
 }
 
-const port = Number(process.env.PORT ?? 8000);
+// Lambda says where to listen, as host:port.
+const [host, port] = (process.env.AWS_LAMBDA_HTTP_ENDPOINT ?? `:${process.env.PORT ?? 8000}`).split(":");
 createServer((request, reply) => {
   // Also ends up here when the client goes away before the response is complete.
   serve(request, reply).catch(() => reply.destroy());
-}).listen(port, () => console.log(`Listening on http://localhost:${port}/`));
+}).listen({ host: host || undefined, port }, () => console.log(`Listening on http://${host || "localhost"}:${port}/`));

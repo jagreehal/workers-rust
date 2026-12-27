@@ -8,10 +8,6 @@ function writeHead(reply, { statusCode, headers, cookies }) {
   return reply;
 }
 
-process.on("uncaughtException", (error) => {
-  console.error(error);
-  process.exit(129);
-});
 globalThis.awslambda = {
   streamifyResponse: (handler) => handler,
   HttpResponseStream: { from: writeHead },

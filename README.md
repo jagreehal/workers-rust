@@ -31,11 +31,11 @@ This runs `worker-build`, which writes `build/` for Cloudflare, and then writes 
 
 | Runtime | How to run `dist/` |
 | --- | --- |
-| Node.js 24 | `node dist/node.mjs`. It listens on `PORT`, or 8000. |
+| Node.js 26 | `node dist/node.mjs`. It listens on `PORT`, or 8000. |
 | Bun | `bun dist/index.mjs`. It listens on `PORT`, or 3000. |
 | Deno 2.4 or later | `deno run --allow-net --allow-read --allow-env dist/deno.mjs`. It listens on `PORT`, or 8000. On Deno Deploy, use this file as the entry point. |
 | Neon Functions | `neon deploy`, with `source: "./dist"` and `bundler: "none"` as in [`example/neon.ts`](example/neon.ts) |
-| AWS Lambda | Zip the contents of `dist/`, and use the `nodejs24.x` runtime with the handler `lambda.handler`. See [Deploy to AWS Lambda](#deploy-to-aws-lambda). |
+| AWS Lambda | `aws lambda-web deploy`, or a handler for functions you already have. See [Deploy to AWS Lambda](#deploy-to-aws-lambda). |
 | Vercel Functions | `vercel deploy --prebuilt`. See [Deploy to Vercel](#deploy-to-vercel). |
 | Browser | `import { handle } from "./app.mjs"`, then `await handle(new Request("/hello"))`, as in [`example/index.html`](example/index.html). It needs current WebAssembly exception handling (tested in Chrome, and tried once in Firefox and Safari's engine, WebKit). |
 
@@ -56,7 +56,7 @@ Not included: Deno cron and Deno's own APIs, Hono middleware, Pages Functions, a
 
 ## Run the example
 
-[`example/`](example) is a small app set up for these runtimes. With the two commands above installed, and Node.js 24:
+[`example/`](example) is a small app set up for these runtimes. With the two commands above installed, and Node.js 26:
 
 ```console
 cd example
@@ -278,6 +278,8 @@ npm test
 BASE_URL=https://example.com node --test runtimes.test.mjs   # tests a deployed copy of the test app
 ```
 
+`AWS_PROFILE=<profile> npm run test:lambda` runs the same tests on real AWS Lambda in about two minutes, and deletes what it created. CI does not do this, so run it before releasing a change to `runtimes/lambda.mjs` or `runtimes/node.mjs`.
+
 The command itself is tested with `cargo test`. In `example/`:
 
 ```console
@@ -287,12 +289,23 @@ BASE_URL=http://localhost:8787 node --test        # tests a server that is alrea
 
 ## Deploy to AWS Lambda
 
-With an [execution role](https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html) for the function:
+The simplest way is a [Web Function](https://docs.aws.amazon.com/lambda/latest/dg/web-functions.md), which runs `dist/node.mjs` as an ordinary server:
+
+```console
+workers-rust build --release
+aws lambda-web deploy --name my-app --code dist --entry-point node.mjs --runtime nodejs26.x
+```
+
+This prints the app's public address. It streams responses, and sends many requests to each instance. On the first deploy it also creates an S3 bucket and an IAM role.
+
+### As a Lambda handler
+
+Use this behind a Function URL or an API Gateway HTTP API. With an [execution role](https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html) for the function:
 
 ```console
 workers-rust build --release
 (cd dist && zip -r ../target/lambda.zip .)
-aws lambda create-function --function-name my-app --runtime nodejs24.x --handler lambda.handler \
+aws lambda create-function --function-name my-app --runtime nodejs26.x --handler lambda.handler \
   --memory-size 512 --zip-file fileb://target/lambda.zip --role <role ARN>
 ```
 

@@ -1,6 +1,6 @@
 [package]
 name = "workers-rust"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2024"
 description = "Run a Cloudflare Workers app written in Rust on Node.js, Bun, Deno, AWS Lambda, Vercel, Neon Functions and in the browser too"
 license = "Apache-2.0"

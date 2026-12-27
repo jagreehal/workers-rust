@@ -1,6 +1,6 @@
 // Runs the same requests against the test app on every runtime, or only against BASE_URL if it is set.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { after, before, describe, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -87,13 +87,17 @@ Object.entries(runtimes).forEach(([name, command], index) => {
 
     // This handler sends whole responses.
     test("streams the response", { skip: name === "lambda" }, async () => {
-      const reader = (await send("/stream")).body.getReader();
-      const first = await reader.read();
-      const start = performance.now();
-      assert.equal(new TextDecoder().decode(first.value), "first");
-      const second = await reader.read();
-      assert.equal(new TextDecoder().decode(second.value), "second");
-      assert.ok(performance.now() - start > 250, "both parts came together");
+      // The network may split or join parts, so only the text and its timing count.
+      const decoder = new TextDecoder();
+      let received = "";
+      let firstAt;
+      for await (const chunk of (await send("/stream")).body) {
+        received += decoder.decode(chunk, { stream: true });
+        if (received.startsWith("first")) firstAt ??= performance.now();
+      }
+      assert.equal(received, "firstsecond");
+      // The app waits 1000 ms between the two.
+      assert.ok(performance.now() - firstAt > 250, "both parts came together");
     });
 
     test("recovers from panics", async () => {
@@ -106,7 +110,10 @@ Object.entries(runtimes).forEach(([name, command], index) => {
         // Requests in progress may be lost with the instance, but must be answered.
         for (const response of await Promise.all(slow)) assert.ok([200, 500].includes(response.status));
         // A stream may be cut off, but must end.
-        const rest = await Promise.race([reader.read().catch(() => "cut off"), sleep(3000, "hangs")]);
+        const end = async () => {
+          while (!(await reader.read()).done);
+        };
+        const rest = await Promise.race([end().catch(() => "cut off"), sleep(3000, "hangs")]);
         assert.notEqual(rest, "hangs");
         assert.equal(await text("/hello?name=Ferris"), "Hello, Ferris!");
       }
@@ -115,4 +122,11 @@ Object.entries(runtimes).forEach(([name, command], index) => {
       assert.equal(await text("/hello?name=Ferris"), "Hello, Ferris!");
     });
   });
+});
+
+test("does not hide errors that are not panics", { skip: Boolean(live) }, () => {
+  const script = 'await (await import("./ordinary-error.mjs")).handler()';
+  const { status, stderr } = spawnSync("node", ["--input-type=module", "-e", script], { encoding: "utf8" });
+  assert.notEqual(status, 0);
+  assert.match(stderr, /Error: an ordinary bug/);
 });

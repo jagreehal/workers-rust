@@ -36,7 +36,7 @@ async fn cookies(headers: HeaderMap) -> impl IntoResponse {
 }
 
 async fn stream() -> Body {
-    let parts = stream::iter([("first", 0), ("second", 500)]);
+    let parts = stream::iter([("first", 0), ("second", 1000)]);
     Body::from_stream(parts.then(|(part, ms)| {
         SendFuture::new(async move {
             Delay::from(Duration::from_millis(ms)).await;
