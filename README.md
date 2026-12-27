@@ -286,6 +286,8 @@ BASE_URL=https://example.com node --test runtimes.test.mjs   # tests a deployed 
 npx autoratchet check --base main
 ```
 
+In Claude Code it also checks each edit, once you have run `npm ci` in `tests/`.
+
 The command itself is tested with `cargo test`. In `example/`:
 
 ```console
@@ -319,7 +321,7 @@ Then give it a [Function URL](https://docs.aws.amazon.com/lambda/latest/dg/urls-
 
 `lambda.handler` sends whole responses of up to about 4.5 MB: Lambda's limit is 6 MB, and the body is sent as Base64. To stream responses, or send larger ones, use the handler `lambda.streamHandler` and a Function URL with the invoke mode `RESPONSE_STREAM`.
 
-If the app only needs to run on AWS, compile it natively with [`lambda_http`](https://crates.io/crates/lambda_http) instead.
+If the app only needs to run on AWS, compile it natively with [`lambda_http`](https://crates.io/crates/lambda_http) instead. In [our benchmark](docs/benchmark.md) at 512 MB, a native cold start took 24 ms and a Wasm one 594 ms.
 
 ## Deploy to Vercel
 

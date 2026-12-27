@@ -8,7 +8,8 @@
     "test:lambda": "npm run build && bash lambda-live.sh"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.1",
-    "wrangler": "^4.177.0"
+    "@playwright/test": "1.66.1",
+    "autoratchet": "0.8.0",
+    "wrangler": "4.177.0"
   }
 }
