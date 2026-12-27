@@ -1,4 +1,4 @@
-//! Turns worker-build's Cloudflare output (build/) into one that also runs on Deno, Neon, AWS Lambda and in browsers (dist/).
+//! Turns worker-build's Cloudflare output (build/) into one that also runs elsewhere (dist/).
 use std::{
     env,
     error::Error,
@@ -11,13 +11,14 @@ use std::{
 type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
 
 const USAGE: &str = "\
-Runs worker-build, then writes dist/ for Deno, Neon Functions, AWS Lambda and browsers.
+Runs worker-build, then writes dist/ for Node.js, Bun, Deno, AWS Lambda,
+Vercel, Neon Functions and browsers.
 
 Usage: workers-rust build [worker-build options]
 
 Example: workers-rust build --release";
 
-const RUNTIMES: [(&str, &str); 7] = [
+const RUNTIMES: [(&str, &str); 8] = [
     ("app.mjs", include_str!("../runtimes/app.mjs")),
     (
         "cloudflare-workers.mjs",
@@ -26,6 +27,7 @@ const RUNTIMES: [(&str, &str); 7] = [
     ("deno.mjs", include_str!("../runtimes/deno.mjs")),
     ("index.mjs", include_str!("../runtimes/index.mjs")),
     ("lambda.mjs", include_str!("../runtimes/lambda.mjs")),
+    ("node.mjs", include_str!("../runtimes/node.mjs")),
     ("wasm.mjs", include_str!("../runtimes/wasm.mjs")),
     ("package.json", "{ \"type\": \"module\" }\n"),
 ];
@@ -50,18 +52,36 @@ fn main() -> ExitCode {
 }
 
 fn build(options: &[OsString]) -> Result {
+    check_version()?;
     // Absolute, so that worker-build writes here even when the options name a crate somewhere else.
     let build = env::current_dir()?.join("build");
     let status = Command::new("worker-build")
         .arg("--out-dir")
         .arg(&build)
         .args(options)
-        .status()
-        .map_err(|e| format!("cannot run worker-build ({e}): cargo install worker-build"))?;
+        .status()?;
     if !status.success() {
         return Err(format!("worker-build failed: {status}").into());
     }
     portable(&build, Path::new("dist"))
+}
+
+// This edits the code that worker-build generates, so it only knows the versions it was tested with.
+fn check_version() -> Result {
+    let install = "cargo install worker-build@0.10.0";
+    let output = Command::new("worker-build")
+        .arg("--version")
+        .output()
+        .map_err(|e| format!("cannot run worker-build ({e}). Install it with: {install}"))?;
+    let version = String::from_utf8_lossy(&output.stdout);
+    let version = version.trim();
+    if !version.starts_with("0.10.") {
+        return Err(format!(
+            "worker-build {version} is not supported. Install a supported one with: {install}"
+        )
+        .into());
+    }
+    Ok(())
 }
 
 // Overwrites its own files in `dist` and leaves any others there alone.

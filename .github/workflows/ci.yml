@@ -34,14 +34,18 @@ jobs:
           workspaces: |
             .
             example
+            tests
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: example/package-lock.json
+          cache-dependency-path: |
+            example/package-lock.json
+            tests/package-lock.json
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - uses: oven-sh/setup-bun@v2
       - name: Check and install the command
         working-directory: .
         run: |
@@ -54,12 +58,14 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
       - run: npm test
-      - name: Test on Deno
+      - name: Test every runtime
+        working-directory: tests
         run: |
-          PORT=8000 GREETING=Hello deno run --allow-net --allow-read --allow-env dist/deno.mjs &
-          curl -s --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8000/hello
-          BASE_URL=http://localhost:8000 node --test
-      - name: Test on workerd
+          cargo fmt --check
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
+      - name: Test the example on workerd
         run: |
           npx wrangler dev --port 8787 &
           curl -s --retry 60 --retry-delay 1 --retry-all-errors http://localhost:8787/hello

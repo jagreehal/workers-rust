@@ -8,10 +8,14 @@
     "test": "npm run build && node --test",
     "dev:cloudflare": "wrangler dev",
     "dev:deno": "npm run build && deno run --allow-net --allow-read --allow-env dist/deno.mjs",
+    "dev:node": "npm run build && node dist/node.mjs",
+    "dev:bun": "npm run build && bun dist/index.mjs",
     "dev:neon": "npm run build && neon dev",
     "dev:browser": "npm run build && wrangler dev --config wrangler.browser.toml",
     "deploy:cloudflare": "wrangler deploy",
-    "deploy:neon": "npm run build && neon deploy"
+    "deploy:neon": "npm run build && neon deploy",
+    "build:vercel": "npm run build && rm -rf .vercel/output && mkdir -p .vercel && cp -R vercel .vercel/output && cp -R dist/. .vercel/output/functions/index.func",
+    "deploy:vercel": "npm run build:vercel && vercel deploy --prebuilt"
   },
   "devDependencies": {
     "@neon/config": "^1.7.2",

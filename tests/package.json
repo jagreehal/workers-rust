@@ -1,0 +1,13 @@
+{
+  "name": "runtime-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "workers-rust build --release && cp ../example/index.html dist/",
+    "test": "npm run build && node --test runtimes.test.mjs && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "wrangler": "^4.177.0"
+  }
+}

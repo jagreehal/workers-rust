@@ -1,0 +1,37 @@
+// A plain Node.js HTTP server.
+import { createServer } from "node:http";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import app from "./index.mjs";
+
+function toRequest(request) {
+  const { method, url, headers } = request;
+  const hasBody = method !== "GET" && method !== "HEAD";
+  return new Request(`http://${headers.host ?? "localhost"}${url}`, {
+    method,
+    headers,
+    body: hasBody ? Readable.toWeb(request) : undefined,
+    duplex: "half",
+  });
+}
+
+async function serve(request, reply) {
+  let converted;
+  try {
+    converted = toRequest(request);
+  } catch {
+    reply.writeHead(400).end();
+    return;
+  }
+  const response = await app.fetch(converted);
+  reply.statusCode = response.status;
+  reply.setHeaders(response.headers);
+  if (response.body) await pipeline(Readable.fromWeb(response.body), reply);
+  else reply.end();
+}
+
+const port = Number(process.env.PORT ?? 8000);
+createServer((request, reply) => {
+  // Also ends up here when the client goes away before the response is complete.
+  serve(request, reply).catch(() => reply.destroy());
+}).listen(port, () => console.log(`Listening on http://localhost:${port}/`));
