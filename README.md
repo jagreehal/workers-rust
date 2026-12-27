@@ -1,8 +1,10 @@
 # workers-rust
 
-Run a Cloudflare Workers app written in Rust on Node.js, Bun, Deno, AWS Lambda, Vercel, Neon Functions and in the browser too.
+**Build a Rust service without deciding where people have to run it.**
 
-You write the app with Cloudflare's [`worker`](https://crates.io/crates/worker) crate, and [axum](https://github.com/tokio-rs/axum) if you like. `workers-rust build` then makes a version of it that runs outside Cloudflare. This is a Rust take on [syumai/workers-go](https://github.com/syumai/workers-go).
+Write your app with Cloudflare's [`worker`](https://crates.io/crates/worker) crate, and [axum](https://github.com/tokio-rs/axum) if you like. Build it once, and it can run on Cloudflare Workers, AWS Lambda, Vercel, Neon Functions, Node.js, Bun and Deno, or directly in the browser.
+
+Cloudflare's [workers-rs](https://github.com/cloudflare/workers-rs) lets you run Rust on Cloudflare Workers. `workers-rust` takes the app you built with it beyond Cloudflare. It is a separate project, not made by Cloudflare.
 
 Try it live: <https://workers-rust.jag-reehal.workers.dev/hello?name=Ferris>
 
@@ -18,12 +20,26 @@ flowchart LR
     dist --> browser["Browser"]
 ```
 
+## Who it is for
+
+- **Open-source maintainers** who publish an API or developer tool, and want people to host it wherever they already are.
+- **SaaS teams** who offer both a hosted and a self-hosted version of a product.
+- **Rust developers** who deploy to JavaScript platforms, and don't want to write an adapter for each one.
+- **Web developers** who want to run some of their backend logic inside the page.
+
 ## Why use it
 
-- **One app, many places.** The same Rust code runs on Cloudflare, your own server, AWS, Vercel, Neon and inside a web page.
-- **Ordinary Rust.** Your code uses `worker` and axum directly. There is no extra library to learn or to remove later.
-- **The same behaviour everywhere.** Every change is tested with the same requests on workerd, Node.js, Bun, Deno and a local stand-in for Lambda, including streaming and recovery from panics.
-- **Quick.** A small request takes about 2 ms on a warm AWS Lambda, and one Bun process served 25,000 requests a second on an Apple M1 Pro. See [the benchmark](docs/benchmark.md) for how that compares with native Rust.
+- **Deployment flexibility.** Choose a platform, change it, or leave the choice to your users, with the same build.
+- **No extra framework.** Your code uses `worker` and axum directly, so there is nothing new to learn or to remove later.
+- **Tested across runtimes.** Every change runs the same requests on workerd, Node.js, Bun, Deno and a local stand-in for Lambda, including streaming and recovery from panics.
+- **Measured performance.** A small request typically takes about 2 ms on a warm AWS Lambda, not counting the network. One Bun process served 25,000 requests a second on an Apple M1 Pro. See [the benchmark](docs/benchmark.md).
+
+### When something else fits better
+
+- **Your app will only ever run in one place.** Use that platform's own tools, such as workers-rs on Cloudflare or [`lambda_http`](https://crates.io/crates/lambda_http) on AWS.
+- **You need the fastest cold starts or the least memory.** A native build does better at both.
+- **You need a library that does not compile to Wasm**, such as one that uses Tokio's networking.
+- **Your app is built around Cloudflare bindings** such as KV, D1 or Durable Objects. They work on Cloudflare only.
 
 ## Use it in your project
 
@@ -47,19 +63,6 @@ This runs `worker-build`, which writes `build/` for Cloudflare, and then writes 
 | Browser | `import { handle } from "./app.mjs"`, then `await handle(new Request("/hello"))`, as in [`example/index.html`](example/index.html). It needs current WebAssembly exception handling (tested in Chrome, and tried once in Firefox and Safari's engine, WebKit). |
 
 Outside Cloudflare and the browser, `env.var("NAME")` reads environment variables. Bindings such as KV and D1 work on Cloudflare only.
-
-## How it relates to workers-go
-
-Cloudflare's own `worker` crate already does in Rust most of what the workers-go library does in Go, so there is no library here, only the command.
-
-| workers-go | In Rust |
-| --- | --- |
-| `workers.Serve(handler)` | `#[event(fetch)]` and an axum `Router` |
-| `cloudflare.Getenv` | `env.var("NAME")` |
-| KV, R2, D1, Queues, Durable Objects, Cron and other bindings | the [`worker`](https://docs.rs/worker) crate, on Cloudflare only |
-| `workers-assets-gen` for Deno, Neon and browsers | `workers-rust build` |
-
-Not included: Deno cron and Deno's own APIs, Hono middleware, Pages Functions, and Workflows.
 
 ## Run the example
 
@@ -386,6 +389,19 @@ To release the command, set `version` in `Cargo.toml`, merge it, and push a matc
 
 - `Context::wait_until` runs the future but cannot keep the platform from stopping the process.
 - Custom trace spans from `worker::observability` are not supported.
+
+## How it relates to workers-go
+
+This started as a Rust take on [syumai/workers-go](https://github.com/syumai/workers-go). Cloudflare's own `worker` crate already does in Rust most of what the workers-go library does in Go, so there is no library here, only the command.
+
+| workers-go | In Rust |
+| --- | --- |
+| `workers.Serve(handler)` | `#[event(fetch)]` and an axum `Router` |
+| `cloudflare.Getenv` | `env.var("NAME")` |
+| KV, R2, D1, Queues, Durable Objects, Cron and other bindings | the [`worker`](https://docs.rs/worker) crate, on Cloudflare only |
+| `workers-assets-gen` for Deno, Neon and browsers | `workers-rust build` |
+
+Not included: Deno cron and Deno's own APIs, Hono middleware, Pages Functions, and Workflows.
 
 ## License
 
