@@ -30,6 +30,24 @@ test("leaves routing errors to axum", async () => {
   assert.equal((await send("/echo")).status, 405);
 });
 
+test("answers AWS Lambda events", { skip: Boolean(base) }, async () => {
+  const { handler } = await import("./dist/lambda.mjs");
+  const invoke = async (method, rawPath, event) => {
+    const requestContext = { domainName: "example.com", http: { method } };
+    const result = await handler({ requestContext, rawPath, rawQueryString: "", headers: {}, ...event });
+    return { ...result, body: Buffer.from(result.body, "base64") };
+  };
+  const hello = await invoke("GET", "/hello", { rawQueryString: "name=Ferris%20%26%20co" });
+  assert.equal(hello.statusCode, 200);
+  assert.equal(hello.headers["content-type"], "text/plain; charset=utf-8");
+  assert.equal(hello.body.toString(), "Hello, Ferris & co!");
+
+  const bytes = Buffer.from([0, 255, 128]);
+  const echo = await invoke("POST", "/echo", { body: bytes.toString("base64"), isBase64Encoded: true });
+  assert.deepEqual(echo.body, bytes);
+  assert.equal((await invoke("POST", "/echo", { body: "é" })).body.toString(), "é");
+});
+
 test("serves requests after the Wasm instance is lost", { skip: Boolean(base) }, async () => {
   const { abortIsolate } = await import("./dist/cloudflare-workers.mjs");
   // isPanic matches this message from the generated code.

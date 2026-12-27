@@ -1,6 +1,6 @@
 # workers-rust
 
-Run a Cloudflare Workers app written in Rust on Deno, Neon Functions and in the browser too.
+Run a Cloudflare Workers app written in Rust on Deno, Neon Functions, AWS Lambda and in the browser too.
 
 You write the app with Cloudflare's [`worker`](https://crates.io/crates/worker) crate, and [axum](https://github.com/tokio-rs/axum) if you like. `workers-rust build` then makes a version of it that runs outside Cloudflare. This is a Rust take on [syumai/workers-go](https://github.com/syumai/workers-go).
 
@@ -13,6 +13,7 @@ flowchart LR
     build -->|workers-rust| dist["dist/"]
     dist --> deno["Deno"]
     dist --> neon["Neon Functions"]
+    dist --> lambda["AWS Lambda"]
     dist --> browser["Browser"]
 ```
 
@@ -31,9 +32,10 @@ This runs `worker-build`, which writes `build/` for Cloudflare, and then writes 
 | --- | --- |
 | Deno 2.4 or later | `deno run --allow-net --allow-read --allow-env dist/deno.mjs`. It listens on `PORT`, or 8000. On Deno Deploy, use this file as the entry point. |
 | Neon Functions | `neon deploy`, with `source: "./dist"` and `bundler: "none"` as in [`example/neon.ts`](example/neon.ts) |
+| AWS Lambda | Zip the contents of `dist/`, and use the `nodejs24.x` runtime with the handler `lambda.handler`. See [Deploy to AWS Lambda](#deploy-to-aws-lambda). |
 | Browser | `import { handle } from "./app.mjs"`, then `await handle(new Request("/hello"))`, as in [`example/index.html`](example/index.html). It needs current WebAssembly exception handling (tested in Chromium 160). |
 
-On Deno and Neon, `env.var("NAME")` reads environment variables. Bindings such as KV and D1 work on Cloudflare only.
+On Deno, Neon and Lambda, `env.var("NAME")` reads environment variables. Bindings such as KV and D1 work on Cloudflare only.
 
 ## How it relates to workers-go
 
@@ -50,7 +52,7 @@ Not included: Deno cron and Deno's own APIs, Hono middleware, Pages Functions, a
 
 ## Run the example
 
-[`example/`](example) is a small app set up for all four runtimes. With the two commands above installed, and Node.js 24:
+[`example/`](example) is a small app set up for Cloudflare, Deno, Neon and the browser. With the two commands above installed, and Node.js 24:
 
 ```console
 cd example
@@ -78,7 +80,7 @@ Deploy with `npm run deploy:cloudflare` or `npm run deploy:neon`. The names in `
 
 ### The app
 
-This is all of [`example/src/lib.rs`](example/src/lib.rs). It runs on all four runtimes.
+This is all of [`example/src/lib.rs`](example/src/lib.rs). It runs on every runtime.
 
 ```rust
 use axum::{
@@ -129,7 +131,7 @@ async fn fetch(
 
 ### Typed API with OpenAPI
 
-[`openapi-axum`](https://github.com/jagreehal/openapi-axum) builds the OpenAPI document from your handlers and checks requests against it. It runs on all four runtimes, but adds about 1 MB to the compressed Wasm, so the example app leaves it out.
+[`openapi-axum`](https://github.com/jagreehal/openapi-axum) builds the OpenAPI document from your handlers and checks requests against it. It runs on every runtime, but adds about 1 MB to the compressed Wasm, so the example app leaves it out.
 
 ```toml
 [dependencies]
@@ -268,6 +270,21 @@ npm test                                          # builds, then tests dist/ in 
 BASE_URL=http://localhost:8787 node --test        # tests a server that is already running
 ```
 
+## Deploy to AWS Lambda
+
+With an [execution role](https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html) for the function:
+
+```console
+workers-rust build --release
+(cd dist && zip -r ../target/lambda.zip .)
+aws lambda create-function --function-name my-app --runtime nodejs24.x --handler lambda.handler \
+  --memory-size 512 --zip-file fileb://target/lambda.zip --role <role ARN>
+```
+
+Then give it a [Function URL](https://docs.aws.amazon.com/lambda/latest/dg/urls-configuration.html), or put an API Gateway HTTP API in front of it. REST APIs and load balancers send a different event, which is not supported. Responses are sent whole, not streamed, so Lambda's 6 MB response limit applies.
+
+If the app only needs to run on AWS, compile it natively with [`lambda_http`](https://crates.io/crates/lambda_http) instead.
+
 ## Deploy from GitHub
 
 [CI](.github/workflows/ci.yml) tests the command and the example on every pull request and push in Node, Deno and workerd. A push to `main` also deploys the example to Cloudflare and tests the live URL, once the repo has these under **Settings → Secrets and variables → Actions**:
@@ -287,7 +304,7 @@ To release the command, set `version` in `Cargo.toml`, merge it, and push a matc
 
 ## Limits outside Cloudflare
 
-- Requests share one Wasm instance, where workers-go starts one per request. If a handler panics, every request in progress gets a 500, and the next request gets a new instance.
+- Requests share one Wasm instance, where workers-go starts one per request. If a handler panics, every request in progress gets a 500, and the next request gets a new instance. On Lambda, the request gets a 502 and Lambda starts again.
 
   ```mermaid
   sequenceDiagram
