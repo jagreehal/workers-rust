@@ -20,7 +20,8 @@ class DemoPage {
   request(path: string) {
     return this.page.evaluate(async (path) => {
       const { handle } = await import(new URL("/app.mjs", location.href).href);
-      return (await handle(new Request(path))).status as number;
+      const response: Response = await handle(new Request(path));
+      return response.status;
     }, path);
   }
 }

@@ -280,6 +280,12 @@ BASE_URL=https://example.com node --test runtimes.test.mjs   # tests a deployed 
 
 `AWS_PROFILE=<profile> npm run test:lambda` runs the same tests on real AWS Lambda in about two minutes, and deletes what it created. CI does not do this, so run it before releasing a change to `runtimes/lambda.mjs` or `runtimes/node.mjs`.
 
+[AutoRatchet](https://github.com/jagreehal/autoratchet) keeps functions from getting more complex or gaining lint findings. It checks every pull request, and you can run it before you push:
+
+```console
+npx autoratchet check --base main
+```
+
 The command itself is tested with `cargo test`. In `example/`:
 
 ```console
