@@ -1,6 +1,6 @@
 # workers-rust
 
-Run a Cloudflare Workers app written in Rust on Deno, Neon Functions, AWS Lambda and in the browser too.
+Run a Cloudflare Workers app written in Rust on Node.js, Bun, Deno, AWS Lambda, Vercel, Neon Functions and in the browser too.
 
 You write the app with Cloudflare's [`worker`](https://crates.io/crates/worker) crate, and [axum](https://github.com/tokio-rs/axum) if you like. `workers-rust build` then makes a version of it that runs outside Cloudflare. This is a Rust take on [syumai/workers-go](https://github.com/syumai/workers-go).
 
@@ -11,9 +11,10 @@ flowchart LR
     app["src/lib.rs<br/>your app"] -->|worker-build| build["build/"]
     build --> cf["Cloudflare Workers"]
     build -->|workers-rust| dist["dist/"]
-    dist --> deno["Deno"]
+    dist --> server["Node.js, Bun, Deno"]
     dist --> neon["Neon Functions"]
     dist --> lambda["AWS Lambda"]
+    dist --> vercel["Vercel"]
     dist --> browser["Browser"]
 ```
 
@@ -30,12 +31,15 @@ This runs `worker-build`, which writes `build/` for Cloudflare, and then writes 
 
 | Runtime | How to run `dist/` |
 | --- | --- |
+| Node.js 24 | `node dist/node.mjs`. It listens on `PORT`, or 8000. |
+| Bun | `bun dist/index.mjs`. It listens on `PORT`, or 3000. |
 | Deno 2.4 or later | `deno run --allow-net --allow-read --allow-env dist/deno.mjs`. It listens on `PORT`, or 8000. On Deno Deploy, use this file as the entry point. |
 | Neon Functions | `neon deploy`, with `source: "./dist"` and `bundler: "none"` as in [`example/neon.ts`](example/neon.ts) |
 | AWS Lambda | Zip the contents of `dist/`, and use the `nodejs24.x` runtime with the handler `lambda.handler`. See [Deploy to AWS Lambda](#deploy-to-aws-lambda). |
-| Browser | `import { handle } from "./app.mjs"`, then `await handle(new Request("/hello"))`, as in [`example/index.html`](example/index.html). It needs current WebAssembly exception handling (tested in Chromium 160). |
+| Vercel Functions | `vercel deploy --prebuilt`. See [Deploy to Vercel](#deploy-to-vercel). |
+| Browser | `import { handle } from "./app.mjs"`, then `await handle(new Request("/hello"))`, as in [`example/index.html`](example/index.html). It needs current WebAssembly exception handling (tested in Chrome, and tried once in Firefox and Safari's engine, WebKit). |
 
-On Deno, Neon and Lambda, `env.var("NAME")` reads environment variables. Bindings such as KV and D1 work on Cloudflare only.
+Outside Cloudflare and the browser, `env.var("NAME")` reads environment variables. Bindings such as KV and D1 work on Cloudflare only.
 
 ## How it relates to workers-go
 
@@ -52,12 +56,14 @@ Not included: Deno cron and Deno's own APIs, Hono middleware, Pages Functions, a
 
 ## Run the example
 
-[`example/`](example) is a small app set up for Cloudflare, Deno, Neon and the browser. With the two commands above installed, and Node.js 24:
+[`example/`](example) is a small app set up for these runtimes. With the two commands above installed, and Node.js 24:
 
 ```console
 cd example
 npm install
 npm run dev:cloudflare   # http://localhost:8787
+npm run dev:node         # http://localhost:8000
+npm run dev:bun          # http://localhost:3000
 npm run dev:deno         # http://localhost:8000
 npm run dev:neon         # http://localhost:8787
 npm run dev:browser      # http://localhost:8787, with the app running in the page
@@ -74,7 +80,7 @@ test message
 
 ![A form with the name Ferris, and the response "Hello, Ferris!" below it](docs/browser.png)
 
-Deploy with `npm run deploy:cloudflare` or `npm run deploy:neon`. The names in `wrangler.toml` and `neon.ts` are the ones it is deployed under, so change them first.
+Deploy with `npm run deploy:cloudflare`, `npm run deploy:neon` or `npm run deploy:vercel`. The names in `wrangler.toml` and `neon.ts` are the ones it is deployed under, so change them first.
 
 ## Examples
 
@@ -263,6 +269,15 @@ Try it with `npx wrangler dev --test-scheduled` and `curl 'http://localhost:8787
 
 ## Test it
 
+[`tests/`](tests) sends the same requests to one app on workerd, Deno, Node.js, Bun and a local stand-in for Lambda. They cover methods, paths, cookies, redirects, simultaneous requests, streaming and panics. It also tests the browser page with Playwright. With all of those installed:
+
+```console
+cd tests
+npm ci && npx playwright install chromium
+npm test
+BASE_URL=https://example.com node --test runtimes.test.mjs   # tests a deployed copy of the test app
+```
+
 The command itself is tested with `cargo test`. In `example/`:
 
 ```console
@@ -281,13 +296,27 @@ aws lambda create-function --function-name my-app --runtime nodejs24.x --handler
   --memory-size 512 --zip-file fileb://target/lambda.zip --role <role ARN>
 ```
 
-Then give it a [Function URL](https://docs.aws.amazon.com/lambda/latest/dg/urls-configuration.html), or put an API Gateway HTTP API in front of it. REST APIs and load balancers send a different event, which is not supported. Responses are sent whole, not streamed, so Lambda's 6 MB response limit applies.
+Then give it a [Function URL](https://docs.aws.amazon.com/lambda/latest/dg/urls-configuration.html), or put an API Gateway HTTP API in front of it. REST APIs and load balancers send a different event, which is not supported.
+
+`lambda.handler` sends whole responses of up to about 4.5 MB: Lambda's limit is 6 MB, and the body is sent as Base64. To stream responses, or send larger ones, use the handler `lambda.streamHandler` and a Function URL with the invoke mode `RESPONSE_STREAM`.
 
 If the app only needs to run on AWS, compile it natively with [`lambda_http`](https://crates.io/crates/lambda_http) instead.
 
+## Deploy to Vercel
+
+Copy [`example/vercel/`](example/vercel) into your project. It describes one function that answers every request. Then:
+
+```console
+workers-rust build --release
+rm -rf .vercel/output && mkdir -p .vercel
+cp -R vercel .vercel/output
+cp -R dist/. .vercel/output/functions/index.func
+vercel deploy --prebuilt
+```
+
 ## Deploy from GitHub
 
-[CI](.github/workflows/ci.yml) tests the command and the example on every pull request and push in Node, Deno and workerd. A push to `main` also deploys the example to Cloudflare and tests the live URL, once the repo has these under **Settings → Secrets and variables → Actions**:
+[CI](.github/workflows/ci.yml) tests the command and the example on every pull request and push on every runtime above that runs locally. A push to `main` also deploys the example to Cloudflare and tests the live URL, once the repo has these under **Settings → Secrets and variables → Actions**:
 
 | Kind | Name | Value |
 | --- | --- | --- |
@@ -300,11 +329,11 @@ To release the command, set `version` in `Cargo.toml`, merge it, and push a matc
 
 ## How it works
 
-`worker-build` compiles the app to `build/`, which Cloudflare runs as it is. `workers-rust` copies that to `dist/` and swaps the Cloudflare-only imports for the small stand-ins in [`runtimes/`](runtimes). It edits generated code, so it stops with an error if a new `worker-build` changes that code.
+`worker-build` compiles the app to `build/`, which Cloudflare runs as it is. `workers-rust` copies that to `dist/` and swaps the Cloudflare-only imports for the small stand-ins in [`runtimes/`](runtimes). It edits generated code, so it only accepts the `worker-build` versions it was tested with (0.10).
 
 ## Limits outside Cloudflare
 
-- Requests share one Wasm instance, where workers-go starts one per request. If a handler panics, every request in progress gets a 500, and the next request gets a new instance. On Lambda, the request gets a 502 and Lambda starts again.
+- Requests share one Wasm instance, where workers-go starts one per request. If a handler panics, every request in progress gets a 500, responses that are still streaming are cut off, and the next request gets a new instance.
 
   ```mermaid
   sequenceDiagram

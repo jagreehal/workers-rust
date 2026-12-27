@@ -8,3 +8,5 @@ node_modules
 .neon
 .DS_Store
 deploy.log
+test-results
+.vercel

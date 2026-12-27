@@ -1,14 +1,14 @@
 version: 2
 updates:
   - package-ecosystem: cargo
-    directory: /example
+    directories: [/example, /tests]
     schedule:
       interval: weekly
     groups:
       cargo:
         update-types: [minor, patch]
   - package-ecosystem: npm
-    directory: /example
+    directories: [/example, /tests]
     schedule:
       interval: weekly
     groups:

@@ -1,0 +1,19 @@
+[package]
+name = "runtime-tests"
+version = "0.0.0"
+edition = "2024"
+description = "An app that every runtime must run the same way"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["query"] }
+futures-util = { version = "0.3", default-features = false }
+serde = { version = "1", features = ["derive"] }
+tower-service = "0.3"
+worker = { version = "0.10", features = ["http", "axum"] }
+
+[profile.release]
+opt-level = "s"

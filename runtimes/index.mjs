@@ -1,4 +1,4 @@
-// Neon Functions, which needs this file name.
+// Neon Functions, which needs this file name. Bun and Vercel run it too.
 import { handle, isPanic } from "./app.mjs";
 
 process.on("uncaughtException", (error) => {

@@ -1,0 +1,6 @@
+name = "runtime-tests"
+main = "build/index.js"
+compatibility_date = "2026-06-01"
+
+[vars]
+GREETING = "Hello"
