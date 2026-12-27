@@ -1,4 +1,4 @@
-//! Turns worker-build's Cloudflare output (build/) into one that also runs on Deno, Neon and in browsers (dist/).
+//! Turns worker-build's Cloudflare output (build/) into one that also runs on Deno, Neon, AWS Lambda and in browsers (dist/).
 use std::{
     env,
     error::Error,
@@ -11,13 +11,13 @@ use std::{
 type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
 
 const USAGE: &str = "\
-Runs worker-build, then writes dist/ for Deno, Neon Functions and browsers.
+Runs worker-build, then writes dist/ for Deno, Neon Functions, AWS Lambda and browsers.
 
 Usage: workers-rust build [worker-build options]
 
 Example: workers-rust build --release";
 
-const RUNTIMES: [(&str, &str); 6] = [
+const RUNTIMES: [(&str, &str); 7] = [
     ("app.mjs", include_str!("../runtimes/app.mjs")),
     (
         "cloudflare-workers.mjs",
@@ -25,6 +25,7 @@ const RUNTIMES: [(&str, &str); 6] = [
     ),
     ("deno.mjs", include_str!("../runtimes/deno.mjs")),
     ("index.mjs", include_str!("../runtimes/index.mjs")),
+    ("lambda.mjs", include_str!("../runtimes/lambda.mjs")),
     ("wasm.mjs", include_str!("../runtimes/wasm.mjs")),
     ("package.json", "{ \"type\": \"module\" }\n"),
 ];
