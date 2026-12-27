@@ -1,44 +1,59 @@
 # workers-rust
 
-Write one [axum](https://github.com/tokio-rs/axum) app and run it on Cloudflare Workers, Deno, Neon Functions and in the browser.
+Run a Cloudflare Workers app written in Rust on Deno, Neon Functions and in the browser too.
 
-This is a Rust take on [syumai/workers-go](https://github.com/syumai/workers-go). It is a template, not a library: the app is [`src/lib.rs`](src/lib.rs), and everything else is there to run it.
+You write the app with Cloudflare's [`worker`](https://crates.io/crates/worker) crate, and [axum](https://github.com/tokio-rs/axum) if you like. `workers-rust build` then makes a version of it that runs outside Cloudflare. This is a Rust take on [syumai/workers-go](https://github.com/syumai/workers-go).
 
 Try it live: <https://workers-rust.jag-reehal.workers.dev/hello?name=Ferris>
 
 ```mermaid
 flowchart LR
-    app["src/lib.rs<br/>your axum app"] -->|worker-build| build["build/"]
+    app["src/lib.rs<br/>your app"] -->|worker-build| build["build/"]
     build --> cf["Cloudflare Workers"]
-    build -->|portable.mjs| dist["dist/"]
+    build -->|workers-rust| dist["dist/"]
     dist --> deno["Deno"]
     dist --> neon["Neon Functions"]
     dist --> browser["Browser"]
 ```
 
+## Use it in your project
+
+You need Rust with `rustup target add wasm32-unknown-unknown`, and a crate that already builds with `worker` 0.10. In its folder:
+
+```console
+cargo install worker-build@0.10.0 workers-rust
+workers-rust build --release
+```
+
+This runs `worker-build`, which writes `build/` for Cloudflare, and then writes `dist/` for everywhere else. Options after `build` go to `worker-build`. Other files already in `dist/` are left alone, unless they have the same name as a generated one.
+
+| Runtime | How to run `dist/` |
+| --- | --- |
+| Deno 2.4 or later | `deno run --allow-net --allow-read --allow-env dist/deno.mjs`. It listens on `PORT`, or 8000. On Deno Deploy, use this file as the entry point. |
+| Neon Functions | `neon deploy`, with `source: "./dist"` and `bundler: "none"` as in [`example/neon.ts`](example/neon.ts) |
+| Browser | `import { handle } from "./app.mjs"`, then `await handle(new Request("/hello"))`, as in [`example/index.html`](example/index.html). It needs current WebAssembly exception handling (tested in Chromium 160). |
+
+On Deno and Neon, `env.var("NAME")` reads environment variables. Bindings such as KV and D1 work on Cloudflare only.
+
 ## How it relates to workers-go
 
-Cloudflare's own [`worker`](https://crates.io/crates/worker) crate already does in Rust most of what workers-go does in Go, so this repo uses it instead of porting it.
+Cloudflare's own `worker` crate already does in Rust most of what the workers-go library does in Go, so there is no library here, only the command.
 
-| workers-go | Here |
+| workers-go | In Rust |
 | --- | --- |
 | `workers.Serve(handler)` | `#[event(fetch)]` and an axum `Router` |
 | `cloudflare.Getenv` | `env.var("NAME")` |
 | KV, R2, D1, Queues, Durable Objects, Cron and other bindings | the [`worker`](https://docs.rs/worker) crate, on Cloudflare only |
-| `workers-assets-gen` for Deno, Neon and browsers | [`portable.mjs`](portable.mjs) and [`runtimes/`](runtimes) |
+| `workers-assets-gen` for Deno, Neon and browsers | `workers-rust build` |
 
 Not included: Deno cron and Deno's own APIs, Hono middleware, Pages Functions, and Workflows.
 
-## Requirements
+## Run the example
 
-- Rust with `rustup target add wasm32-unknown-unknown`
-- `cargo install worker-build@0.10.0`
-- Node.js 24
-- For Deno: 2.4 or later. For the browser: one with current WebAssembly exception handling (tested in Chromium 160).
-
-## Run it
+[`example/`](example) is a small app set up for all four runtimes. With the two commands above installed, and Node.js 24:
 
 ```console
+cd example
 npm install
 npm run dev:cloudflare   # http://localhost:8787
 npm run dev:deno         # http://localhost:8000
@@ -57,13 +72,13 @@ test message
 
 ![A form with the name Ferris, and the response "Hello, Ferris!" below it](docs/browser.png)
 
-Deploy with `npm run deploy:cloudflare` or `npm run deploy:neon`. For Deno Deploy, run `npm run build` and use `dist/deno.mjs` as the entry point.
+Deploy with `npm run deploy:cloudflare` or `npm run deploy:neon`. The names in `wrangler.toml` and `neon.ts` are the ones it is deployed under, so change them first.
 
 ## Examples
 
 ### The app
 
-This is all of [`src/lib.rs`](src/lib.rs). It runs on all four runtimes.
+This is all of [`example/src/lib.rs`](example/src/lib.rs). It runs on all four runtimes.
 
 ```rust
 use axum::{
@@ -164,6 +179,8 @@ Try it with `npx wrangler dev --test-scheduled` and `curl 'http://localhost:8787
 
 ## Test it
 
+The command itself is tested with `cargo test`. In `example/`:
+
 ```console
 npm test                                          # builds, then tests dist/ in Node
 BASE_URL=http://localhost:8787 node --test        # tests a server that is already running
@@ -171,7 +188,7 @@ BASE_URL=http://localhost:8787 node --test        # tests a server that is alrea
 
 ## Deploy from GitHub
 
-[CI](.github/workflows/ci.yml) tests every pull request and push in Node, Deno and workerd. A push to `main` also deploys to Cloudflare and tests the live URL, once the repo has these under **Settings → Secrets and variables → Actions**:
+[CI](.github/workflows/ci.yml) tests the command and the example on every pull request and push in Node, Deno and workerd. A push to `main` also deploys the example to Cloudflare and tests the live URL, once the repo has these under **Settings → Secrets and variables → Actions**:
 
 | Kind | Name | Value |
 | --- | --- | --- |
@@ -182,7 +199,7 @@ Add the secret first: the variable switches deploys on.
 
 ## How it works
 
-`worker-build` compiles the app to `build/`, which Cloudflare runs as it is. `portable.mjs` copies that to `dist/` and swaps the Cloudflare-only imports for the small stand-ins in `runtimes/`. It edits generated code, so it stops with an error if a new `worker-build` changes that code.
+`worker-build` compiles the app to `build/`, which Cloudflare runs as it is. `workers-rust` copies that to `dist/` and swaps the Cloudflare-only imports for the small stand-ins in [`runtimes/`](runtimes). It edits generated code, so it stops with an error if a new `worker-build` changes that code.
 
 ## Limits outside Cloudflare
 

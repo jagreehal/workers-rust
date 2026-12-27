@@ -20,6 +20,9 @@ env:
 jobs:
   check:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: example
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.97.1
@@ -27,13 +30,25 @@ jobs:
           components: clippy,rustfmt
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            example
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: example/package-lock.json
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Check and install the command
+        working-directory: .
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo install --path . --locked
       - run: cargo install worker-build@0.10.0 --locked
       - run: npm ci
       - run: cargo fmt --check
