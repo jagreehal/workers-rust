@@ -1,0 +1,22 @@
+{
+  "name": "workers-rust",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:cloudflare": "worker-build --release",
+    "build": "npm run build:cloudflare && node portable.mjs",
+    "test": "npm run build && node --test",
+    "dev:cloudflare": "wrangler dev",
+    "dev:deno": "npm run build && deno run --allow-net --allow-read --allow-env dist/deno.mjs",
+    "dev:neon": "npm run build && neon dev",
+    "dev:browser": "npm run build && wrangler dev --config wrangler.browser.toml",
+    "deploy:cloudflare": "wrangler deploy",
+    "deploy:neon": "npm run build && neon deploy"
+  },
+  "devDependencies": {
+    "@neon/config": "^1.7.2",
+    "neon": "^9.25.0",
+    "wrangler": "^4.101.0"
+  }
+}

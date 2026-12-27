@@ -1,0 +1,6 @@
+# Serves dist/ as static files: the Rust app runs in the page.
+name = "workers-rust-browser"
+compatibility_date = "2026-06-01"
+
+[assets]
+directory = "./dist"

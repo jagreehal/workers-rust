@@ -1,0 +1,9 @@
+name = "workers-rust"
+main = "build/index.js"
+compatibility_date = "2026-06-01"
+
+[build]
+command = "npm run build:cloudflare"
+
+[vars]
+GREETING = "Hello"

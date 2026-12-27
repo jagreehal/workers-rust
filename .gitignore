@@ -1,0 +1,10 @@
+/target
+/build
+/dist
+node_modules
+.wrangler
+.env
+.env.local
+.neon
+.DS_Store
+deploy.log

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>workers-rust in the browser</title>
+  <form>
+    <label>Name <input name="name" value="Ferris" /></label>
+    <button>Send</button>
+  </form>
+  <output></output>
+  <script type="module">
+    import { handle } from "./app.mjs";
+
+    document.querySelector("form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const query = new URLSearchParams(new FormData(event.target));
+      const response = await handle(new Request(`/hello?${query}`));
+      document.querySelector("output").textContent = await response.text();
+    });
+  </script>
+</html>
