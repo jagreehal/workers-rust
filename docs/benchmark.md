@@ -16,7 +16,7 @@ Times are the ones Lambda reports, so they leave out the network. Each is the me
 | `/work`, warm | 2.8 | 4.9 | 2.7 | 3.8 |
 | Highest memory use | 17 MB | 122 MB | 15 MB | 124 MB |
 
-The slowest 1% of warm `/hello` requests took 170 ms or more in Wasm at 512 MB, and 1.5 ms or more in native.
+At 512 MB, the slowest of the 100 warm `/hello` requests took 170 ms in Wasm and 1.5 ms in native.
 
 arm64 in eu-north-1, on `nodejs26.x` with `lambda.handler` and on `provided.al2023`. 20 cold starts each, then 100 warm requests per route after 20 to warm up. Web Functions were not measured, because Lambda does not report these times for them.
 
@@ -33,4 +33,4 @@ arm64 in eu-north-1, on `nodejs26.x` with `lambda.handler` and on `provided.al20
 
 ## What it means
 
-Rust code itself runs at 60% to 95% of native speed. Most of the cost is in starting the JavaScript runtime and passing each request through it. That matters most for cold starts and very small responses.
+On `/work`, Wasm ran at about 55% to 95% of native speed. On `/hello`, where there is almost no Rust to run, it ran at 12% to 40%, so most of the cost is in passing each request through JavaScript. Cold starts differ most, and Wasm needs more memory.
