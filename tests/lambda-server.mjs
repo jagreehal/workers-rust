@@ -1,5 +1,7 @@
-// Calls a handler of dist/lambda.mjs the way AWS Lambda does.
+// Calls a handler of dist/lambda.mjs, in the current folder, the way AWS Lambda does.
 import { createServer } from "node:http";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const [name, port] = process.argv.slice(2);
 
@@ -12,7 +14,7 @@ globalThis.awslambda = {
   streamifyResponse: (handler) => handler,
   HttpResponseStream: { from: writeHead },
 };
-const handler = (await import("./dist/lambda.mjs"))[name];
+const handler = (await import(pathToFileURL(resolve("dist/lambda.mjs"))))[name];
 
 createServer(async (request, reply) => {
   const { cookie, ...headers } = request.headers;

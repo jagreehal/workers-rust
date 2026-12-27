@@ -1,0 +1,22 @@
+[package]
+name = "example-mcp"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+axum = { version = "=0.8.9", default-features = false }
+base64 = "=0.22.1"
+futures-util = { version = "=0.3.34", default-features = false }
+serde_json = "=1.0.157"
+tower-service = "=0.3.3"
+worker = { version = "=0.10.0", features = ["http", "axum"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+codegen-units = 1

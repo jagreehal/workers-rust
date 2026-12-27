@@ -34,6 +34,7 @@ jobs:
           workspaces: |
             .
             example
+            example-mcp
             tests
       - uses: actions/setup-node@v7
         with:
@@ -41,6 +42,7 @@ jobs:
           cache: npm
           cache-dependency-path: |
             example/package-lock.json
+            example-mcp/package-lock.json
             tests/package-lock.json
       - uses: denoland/setup-deno@v2
         with:
@@ -64,6 +66,13 @@ jobs:
           cargo fmt --check
           npm ci
           npx playwright install --with-deps chromium
+          npm test
+      - name: Test the MCP server on every runtime
+        working-directory: example-mcp
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
+          npm ci
           npm test
       - name: Test the example on workerd
         run: |

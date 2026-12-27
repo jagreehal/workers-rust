@@ -1,0 +1,20 @@
+{
+  "name": "example-mcp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:cloudflare": "worker-build --release",
+    "build": "workers-rust build --release",
+    "test": "npm run build && node --test",
+    "dev:cloudflare": "wrangler dev",
+    "dev:node": "npm run build && node dist/node.mjs",
+    "dev:bun": "npm run build && bun dist/index.mjs",
+    "dev:deno": "npm run build && deno run --allow-net --allow-read --allow-env dist/deno.mjs",
+    "deploy:cloudflare": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/conformance": "0.2.0",
+    "wrangler": "4.177.0"
+  }
+}
