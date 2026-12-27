@@ -1,8 +1,8 @@
 [package]
 name = "workers-rust"
-version = "0.4.1"
+version = "0.4.2"
 edition = "2024"
-description = "Run a Cloudflare Workers app written in Rust on Node.js, Bun, Deno, AWS Lambda, Vercel, Neon Functions and in the browser too"
+description = "Build a Rust service without deciding where people have to run it: Cloudflare Workers, AWS Lambda, Vercel, Neon, Node.js, Bun, Deno or the browser"
 license = "Apache-2.0"
 repository = "https://github.com/jagreehal/workers-rust"
 keywords = ["cloudflare", "workers", "deno", "wasm", "axum"]
