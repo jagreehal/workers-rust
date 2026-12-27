@@ -127,6 +127,88 @@ async fn fetch(
 }
 ```
 
+### Typed API with OpenAPI
+
+[`openapi-axum`](https://github.com/jagreehal/openapi-axum) builds the OpenAPI document from your handlers and checks requests against it. It runs on all four runtimes, but adds about 1 MB to the compressed Wasm, so the example app leaves it out.
+
+```toml
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["json"] }
+openapi-axum = "0.5"
+serde = { version = "1", features = ["derive"] }
+tower-service = "0.3"
+utoipa = "6"
+worker = { version = "0.10", features = ["http", "axum"] }
+```
+
+```rust
+use axum::{Json, body::Body, extract::State};
+use openapi_axum::{ApiResponse, ApiRouter, Rejection, route, routes};
+use serde::{Deserialize, Serialize};
+use tower_service::Service;
+use utoipa::ToSchema;
+use worker::{Context, Env, HttpRequest, event};
+
+#[derive(Deserialize, ToSchema)]
+struct Greet {
+    name: String,
+}
+
+#[derive(Serialize, ToSchema)]
+struct Greeting {
+    message: String,
+}
+
+#[derive(ApiResponse)]
+enum ApiError {
+    /// The request was invalid.
+    #[status(BAD_REQUEST)]
+    BadRequest(Greeting),
+}
+
+impl From<Rejection> for ApiError {
+    fn from(r: Rejection) -> Self {
+        Self::BadRequest(Greeting { message: r.message })
+    }
+}
+
+/// Greet someone.
+#[route(POST, "/greet")]
+async fn greet(
+    State(env): State<Env>,
+    Json(body): Json<Greet>,
+) -> Result<Json<Greeting>, ApiError> {
+    let greeting = env
+        .var("GREETING")
+        .map_or("Hello".into(), |v| v.to_string());
+    let message = format!("{greeting}, {}!", body.name);
+    Ok(Json(Greeting { message }))
+}
+
+#[event(fetch)]
+async fn fetch(
+    req: HttpRequest,
+    env: Env,
+    _ctx: Context,
+) -> worker::Result<axum::http::Response<Body>> {
+    let (mut router, _openapi) = ApiRouter::new()
+        .routes(routes![greet])
+        .spec_route("/openapi.json")
+        .with_state(env)
+        .split();
+    Ok(router.call(req).await?)
+}
+```
+
+```console
+$ curl --json '{"name": "Ferris"}' http://localhost:8787/greet
+{"message":"Hello, Ferris!"}
+$ curl --json '{}' http://localhost:8787/greet
+{"message":"\"name\" is a required property"}
+```
+
+The document is at `/openapi.json`.
+
 ### Count visits with KV (Cloudflare only)
 
 Add the binding to `wrangler.toml`, with the id that `npx wrangler kv namespace create COUNTER` prints:
