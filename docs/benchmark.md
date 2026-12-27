@@ -2,6 +2,10 @@
 
 The same axum routes, built two ways: for `worker` and `workers-rust`, and as a native binary with `lambda_http` or `axum::serve`. Measured once, on 27 December 2026.
 
+**In short:** Wasm lets one build run everywhere, and warm requests stay within a few milliseconds. Native Rust starts faster, uses less memory and handles more very small requests, so it suits an app that only ever runs in one place.
+
+On `/work`, where Rust does most of the work, Wasm ran at about 55% to 95% of native speed. On `/hello`, where there is almost no Rust to run, it ran at 12% to 40%, because most of the time goes on passing the request through JavaScript.
+
 - `/hello` returns a short string.
 - `/work` writes 2,000 records as JSON, reads them back and sorts them.
 
@@ -30,7 +34,3 @@ arm64 in eu-north-1, on `nodejs26.x` with `lambda.handler` and on `provided.al20
 | Bun 1.4.0 | 25,154 | 1.8 ms | 1,208 | 41 ms | 116 MB |
 | Node.js 26.15.0 | 18,102 | 2.6 ms | 957 | 51 ms | 186 MB |
 | Deno 2.6.0 | 11,909 | 4.2 ms | 751 | 70 ms | 185 MB |
-
-## What it means
-
-On `/work`, Wasm ran at about 55% to 95% of native speed. On `/hello`, where there is almost no Rust to run, it ran at 12% to 40%, so most of the cost is in passing each request through JavaScript. Cold starts differ most, and Wasm needs more memory.

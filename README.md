@@ -18,6 +18,13 @@ flowchart LR
     dist --> browser["Browser"]
 ```
 
+## Why use it
+
+- **One app, many places.** The same Rust code runs on Cloudflare, your own server, AWS, Vercel, Neon and inside a web page.
+- **Ordinary Rust.** Your code uses `worker` and axum directly. There is no extra library to learn or to remove later.
+- **The same behaviour everywhere.** Every change is tested with the same requests on workerd, Node.js, Bun, Deno and a local stand-in for Lambda, including streaming and recovery from panics.
+- **Quick.** A small request takes about 2 ms on a warm AWS Lambda, and one Bun process served 25,000 requests a second on an Apple M1 Pro. See [the benchmark](docs/benchmark.md) for how that compares with native Rust.
+
 ## Use it in your project
 
 You need Rust with `rustup target add wasm32-unknown-unknown`, and a crate that already builds with `worker` 0.10. In its folder:
@@ -321,7 +328,7 @@ Then give it a [Function URL](https://docs.aws.amazon.com/lambda/latest/dg/urls-
 
 `lambda.handler` sends whole responses of up to about 4.5 MB: Lambda's limit is 6 MB, and the body is sent as Base64. To stream responses, or send larger ones, use the handler `lambda.streamHandler` and a Function URL with the invoke mode `RESPONSE_STREAM`.
 
-If the app only needs to run on AWS, compile it natively with [`lambda_http`](https://crates.io/crates/lambda_http) instead. In [our benchmark](docs/benchmark.md) at 512 MB, a native cold start took 24 ms and a Wasm one 594 ms.
+If AWS is the only place your app will ever run, a native build with [`lambda_http`](https://crates.io/crates/lambda_http) is also a good choice, and [starts faster](docs/benchmark.md).
 
 ## Deploy to Vercel
 
